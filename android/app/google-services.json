@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "164140561542",
+    "project_id": "lanka-trail",
+    "storage_bucket": "lanka-trail.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:164140561542:android:5a060d18ca5fd5b8224d07",
+        "android_client_info": {
+          "package_name": "com.lankatrail.lanka_trail"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVqGww9mAIpO4h7OFOs7qrPUSb6rIPxUg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
