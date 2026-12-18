@@ -111,4 +111,38 @@ class FirebaseService {
       return {'id': d.id, ...map};
     }).toList();
   }
+
+  // load destinations from firestore
+  Future<List<Destination>> Load_destinations() async {
+    final Snap = await _db.collection('destinations').get();
+    return Snap.docs.map((Doc) {
+      final Data = Doc.data();
+      return Destination(
+        id: Doc.id,
+        name: (Data['name'] ?? Doc.id).toString(),
+        province: (Data['province'] ?? '').toString(),
+        category: (Data['category'] ?? '').toString(),
+        bestTime: (Data['bestTime'] ?? '').toString(),
+        description: (Data['description'] ?? '').toString(),
+        imageAsset: (Data['imageAsset'] ?? 'sigiriya.jpg').toString(),
+      );
+    }).toList();
+  }
+
+  // seed sample places once
+  Future<void> Seed_destinations(List<Destination> Items) async {
+    final Batch = _db.batch();
+    for (final Place in Items) {
+      final Ref = _db.collection('destinations').doc(Place.id);
+      Batch.set(Ref, {
+        'name': Place.name,
+        'province': Place.province,
+        'category': Place.category,
+        'bestTime': Place.bestTime,
+        'description': Place.description,
+        'imageAsset': Place.imageAsset,
+      }, SetOptions(merge: true));
+    }
+    await Batch.commit();
+  }
 }
