@@ -3,10 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// same colors as login
+import '../controllers/Trip_controller.dart';
 import 'login_page.dart';
 
-class Add_trip_page extends StatelessWidget {
+class Add_trip_page extends StatefulWidget {
   const Add_trip_page({super.key});
 
   // dropdown places
@@ -18,6 +18,124 @@ class Add_trip_page extends StatelessWidget {
     'Nuwara Eliya',
     'Kandy',
   ];
+
+  @override
+  State<Add_trip_page> createState() => _Add_trip_pageState();
+}
+
+class _Add_trip_pageState extends State<Add_trip_page> {
+  final Trip_controller _Controller = Trip_controller();
+  final TextEditingController _Title_ctrl = TextEditingController();
+  final TextEditingController _Budget_ctrl = TextEditingController(text: '35000');
+  final TextEditingController _Notes_ctrl = TextEditingController();
+
+  String Selected_place = 'Ella';
+  late DateTime Start_date;
+  late DateTime End_date;
+  String? Date_error;
+  bool Saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final Today = _Controller.Today_date();
+    Start_date = Today.add(const Duration(days: 2));
+    End_date = Today.add(const Duration(days: 5));
+  }
+
+  @override
+  void dispose() {
+    _Title_ctrl.dispose();
+    _Budget_ctrl.dispose();
+    _Notes_ctrl.dispose();
+    super.dispose();
+  }
+
+  // open calendar for start date
+  Future<void> _Pick_start_date() async {
+    final Today = _Controller.Today_date();
+    final Picked = await showDatePicker(
+      context: context,
+      initialDate: Start_date.isBefore(Today) ? Today : Start_date,
+      firstDate: Today,
+      lastDate: DateTime(Today.year + 3),
+    );
+    if (Picked == null) return;
+
+    setState(() {
+      Start_date = Picked;
+      Date_error = End_date.isAfter(Start_date)
+          ? null
+          : 'End date must be after the start date.';
+    });
+  }
+
+  // open calendar for end date
+  Future<void> _Pick_end_date() async {
+    final Min_end = Start_date.add(const Duration(days: 1));
+    final Picked = await showDatePicker(
+      context: context,
+      initialDate: End_date.isAfter(Start_date) ? End_date : Min_end,
+      firstDate: _Controller.Today_date(),
+      lastDate: DateTime(Start_date.year + 3),
+    );
+    if (Picked == null) return;
+
+    setState(() {
+      End_date = Picked;
+      Date_error = End_date.isAfter(Start_date)
+          ? null
+          : 'End date must be after the start date.';
+    });
+  }
+
+  // validate and save to firestore
+  Future<void> _Save_trip() async {
+    if (Saving) return;
+
+    final Error_msg = _Controller.Validate_trip(
+      Title: _Title_ctrl.text,
+      Start_date: Start_date,
+      End_date: End_date,
+      Budget_text: _Budget_ctrl.text,
+    );
+
+    if (Error_msg != null) {
+      setState(() => Date_error = Error_msg);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(Error_msg)));
+      return;
+    }
+
+    setState(() {
+      Date_error = null;
+      Saving = true;
+    });
+
+    try {
+      await _Controller.Save_trip(
+        Title: _Title_ctrl.text,
+        Destination_name: Selected_place,
+        Start_date: Start_date,
+        End_date: End_date,
+        Budget: int.parse(_Budget_ctrl.text.trim()),
+        Notes: _Notes_ctrl.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Trip saved.')));
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Could not save trip.')));
+    } finally {
+      if (mounted) setState(() => Saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +150,7 @@ class Add_trip_page extends StatelessWidget {
         centerTitle: true,
         shape: const Border(bottom: BorderSide(color: Border_color)),
         leading: IconButton(
-          onPressed: () {},
+          onPressed: () => Navigator.maybePop(context),
           icon: const Icon(Icons.arrow_back, color: Dark_text),
         ),
         title: const Text(
@@ -48,40 +166,67 @@ class Add_trip_page extends StatelessWidget {
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // trip title
             TextFormField(
+              controller: _Title_ctrl,
               decoration: Box_style('Trip Title', Hint: 'e.g., Ella Holiday'),
             ),
             const SizedBox(height: 16),
 
             // destination list
             DropdownButtonFormField<String>(
-              initialValue: 'Ella',
+              value: Selected_place,
               isExpanded: true,
               icon: const Icon(Icons.arrow_drop_down, color: Grey_text),
               decoration: Box_style('Destination'),
               items: [
-                for (final Place in Places)
+                for (final Place in Add_trip_page.Places)
                   DropdownMenuItem(value: Place, child: Text(Place)),
               ],
-              onChanged: (Value) {},
+              onChanged: (Value) {
+                if (Value != null) setState(() => Selected_place = Value);
+              },
             ),
             const SizedBox(height: 16),
 
             // two date boxes
             Row(
               children: [
-                Expanded(child: Date_box('Start Date', '2026-12-20')),
+                Expanded(
+                  child: Date_box(
+                    'Start Date',
+                    _Controller.Format_date(Start_date),
+                    _Pick_start_date,
+                  ),
+                ),
                 const SizedBox(width: 14),
-                Expanded(child: Date_box('End Date', '2026-12-23')),
+                Expanded(
+                  child: Date_box(
+                    'End Date',
+                    _Controller.Format_date(End_date),
+                    _Pick_end_date,
+                  ),
+                ),
               ],
             ),
+            if (Date_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                Date_error!,
+                style: const TextStyle(
+                  color: Color(0xFFC11F1F),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
 
             // budget
             TextFormField(
-              initialValue: '35000',
+              controller: _Budget_ctrl,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: Box_style(
@@ -96,6 +241,7 @@ class Add_trip_page extends StatelessWidget {
 
             // notes
             TextFormField(
+              controller: _Notes_ctrl,
               minLines: 4,
               maxLines: 4,
               decoration: Box_style(
@@ -117,7 +263,7 @@ class Add_trip_page extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
-              onPressed: () {},
+              onPressed: Saving ? null : _Save_trip,
               style: FilledButton.styleFrom(
                 backgroundColor: Main_green,
                 foregroundColor: Colors.white,
@@ -126,7 +272,10 @@ class Add_trip_page extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text('Save Trip', style: TextStyle(fontSize: 15)),
+              child: Text(
+                Saving ? 'Saving...' : 'Save Trip',
+                style: const TextStyle(fontSize: 15),
+              ),
             ),
           ),
         ),
@@ -135,10 +284,12 @@ class Add_trip_page extends StatelessWidget {
   }
 
   // date field
-  Widget Date_box(String Label, String Value) {
+  Widget Date_box(String Label, String Value, VoidCallback On_tap) {
     return TextFormField(
+      key: ValueKey('$Label-$Value'),
       initialValue: Value,
       readOnly: true,
+      onTap: On_tap,
       decoration: Box_style(
         Label,
         End_icon: const Icon(Icons.calendar_month, color: Grey_text),
