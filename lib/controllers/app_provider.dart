@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import '../firebase_service.dart';
 import '../models.dart';
 
+// app wide state shared with the pages
 class App_provider extends ChangeNotifier {
+  // talks to firebase
   final FirebaseService _Service = FirebaseService();
 
+  // default places, replaced by firestore data when it loads
   List<Destination> Destinations = const [
     Destination(
       id: 'sigiriya',
@@ -64,9 +67,12 @@ class App_provider extends ChangeNotifier {
     ),
   ];
 
+  // search text and loading flags
   String Query = '';
   bool Loading_places = false;
+  bool Auth_busy = false;
 
+  // places that match the search
   List<Destination> get Filtered_destinations {
     final Term = Query.trim().toLowerCase();
     if (Term.isEmpty) return Destinations;
@@ -77,11 +83,13 @@ class App_provider extends ChangeNotifier {
     }).toList();
   }
 
+  // update the search and refresh the page
   void Set_query(String Value) {
     Query = Value;
     notifyListeners();
   }
 
+  // load places from firestore, upload the defaults if it is empty
   Future<void> Sync_destinations() async {
     Loading_places = true;
     notifyListeners();
@@ -93,14 +101,57 @@ class App_provider extends ChangeNotifier {
         await _Service.Seed_destinations(Destinations);
       }
     } catch (_) {
-      // keep cached/default list offline
+      // offline, so keep the default list
     } finally {
       Loading_places = false;
       notifyListeners();
     }
   }
 
+  // sign in, the flag is on while waiting
+  Future<void> Login({
+    required String Email,
+    required String Password,
+  }) async {
+    Auth_busy = true;
+    notifyListeners();
+    try {
+      await _Service.loginUser(email: Email, password: Password);
+    } finally {
+      Auth_busy = false;
+      notifyListeners();
+    }
+  }
+
+  // create a new account
+  Future<void> Register({
+    required String Full_name,
+    required String Email,
+    required String Password,
+  }) async {
+    Auth_busy = true;
+    notifyListeners();
+    try {
+      await _Service.registerUser(
+        fullName: Full_name,
+        email: Email,
+        password: Password,
+      );
+    } finally {
+      Auth_busy = false;
+      notifyListeners();
+    }
+  }
+
+  // sign out
   Future<void> Logout() async {
-    await _Service.logoutUser();
+    Auth_busy = true;
+    notifyListeners();
+    try {
+      await _Service.logoutUser();
+    } finally {
+      Auth_busy = false;
+      notifyListeners();
+    }
   }
 }
