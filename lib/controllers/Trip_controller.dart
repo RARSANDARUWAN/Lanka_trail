@@ -3,16 +3,19 @@
 import '../firebase_service.dart';
 import '../models.dart';
 
+// trip rules and database calls for the pages
 class Trip_controller {
   final FirebaseService _Service = FirebaseService();
+  // sample trips are added once per run
+  static bool _Seeded_in_session = false;
 
-  // normalized today without time
+  // today without the time
   DateTime Today_date() {
     final Now = DateTime.now();
     return DateTime(Now.year, Now.month, Now.day);
   }
 
-  // format YYYY-MM-DD
+  // DateTime to 2026-12-20
   String Format_date(DateTime Date_value) {
     final Y = Date_value.year.toString().padLeft(4, '0');
     final M = Date_value.month.toString().padLeft(2, '0');
@@ -20,12 +23,34 @@ class Trip_controller {
     return '$Y-$M-$D';
   }
 
-  // validate start >= today and end > start
+  // 2026-12-20 back to DateTime
+  DateTime Parse_date(String Raw, {DateTime? Fallback}) {
+    final Parts = Raw.split('-');
+    if (Parts.length == 3) {
+      final Y = int.tryParse(Parts[0]);
+      final M = int.tryParse(Parts[1]);
+      final D = int.tryParse(Parts[2]);
+      if (Y != null && M != null && D != null) {
+        return DateTime(Y, M, D);
+      }
+    }
+    return Fallback ?? Today_date();
+  }
+
+  // a trip is done once its end date has passed
+  bool Is_completed_trip(Trip Record) {
+    final End_day = Parse_date(Record.endDate);
+    final End_norm = DateTime(End_day.year, End_day.month, End_day.day);
+    return End_norm.isBefore(Today_date());
+  }
+
+  // gives an error text, or null if everything is fine
   String? Validate_trip({
     required String Title,
     required DateTime Start_date,
     required DateTime End_date,
     required String Budget_text,
+    bool Allow_past_start = false,
   }) {
     if (Title.trim().isEmpty) {
       return 'Enter a trip title.';
@@ -34,22 +59,36 @@ class Trip_controller {
     final Start_day = DateTime(Start_date.year, Start_date.month, Start_date.day);
     final End_day = DateTime(End_date.year, End_date.month, End_date.day);
 
-    if (Start_day.isBefore(Today_date())) {
+    // editing can keep an old start date
+    if (!Allow_past_start && Start_day.isBefore(Today_date())) {
       return 'Start date must be today or a future date.';
     }
+    // end has to come after start
     if (!End_day.isAfter(Start_day)) {
       return 'End date must be after the start date.';
     }
 
-    final Budget = int.tryParse(Budget_text.trim()) ?? 0;
+    // budget must be a number above 0
+    final Budget = int.tryParse(Budget_text.trim()) ?? -1;
     if (Budget <= 0) {
-      return 'Enter a valid budget.';
+      return 'Budget must be greater than 0.';
     }
     return null;
   }
 
-  // save trip to firestore
-  Future<String> Save_trip({
+  // used by the online badge
+  Future<bool> Check_online() => _Service.hasInternet();
+
+  // true if changes are still waiting to sync
+  Future<bool> Has_pending_sync() => _Service.hasPendingTripWrites();
+
+  // get all the trips
+  Future<List<Trip>> Load_trips() async {
+    return _Service.loadTrips();
+  }
+
+  // build a trip and save it
+  Future<WriteOutcome> Save_trip({
     required String Title,
     required String Destination_name,
     required DateTime Start_date,
@@ -66,15 +105,29 @@ class Trip_controller {
       budget: Budget,
       notes: Notes.trim(),
     );
-    final Created_id = await _Service.createTrip(Record);
-    return Created_id.toString();
+    return _Service.createTrip(Record);
   }
 
-  // seed 3 completed + 3 upcoming trips once
-  Future<void> Seed_sample_trips() async {
-    final Existing = await _Service.loadTrips();
-    if (Existing is List && Existing.isNotEmpty) return;
+  // update an existing trip
+  Future<WriteOutcome> Update_trip(Trip Record) async {
+    return _Service.updateTrip(Record);
+  }
 
+  // delete a trip by id
+  Future<WriteOutcome> Delete_trip(String Trip_id) async {
+    return _Service.deleteTrip(Trip_id);
+  }
+
+  // add sample trips for a new user, only when online
+  Future<void> Seed_sample_trips() async {
+    if (_Seeded_in_session) return;
+    if (!await _Service.hasInternet()) return;
+
+    final Existing = await Load_trips();
+    _Seeded_in_session = true;
+    if (Existing.isNotEmpty) return;
+
+    // six demo trips
     final Samples = <Trip>[
       const Trip(
         id: '',
@@ -132,6 +185,7 @@ class Trip_controller {
       ),
     ];
 
+    // save them one by one
     for (final Item in Samples) {
       await _Service.createTrip(Item);
     }

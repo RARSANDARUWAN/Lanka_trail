@@ -1,5 +1,7 @@
 // ignore_for_file: non_constant_identifier_names, camel_case_types
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,7 +11,7 @@ import 'login_page.dart';
 class Add_trip_page extends StatefulWidget {
   const Add_trip_page({super.key});
 
-  // dropdown places
+  // places in the dropdown
   static const Places = [
     'Sigiriya',
     'Ella',
@@ -24,17 +26,20 @@ class Add_trip_page extends StatefulWidget {
 }
 
 class _Add_trip_pageState extends State<Add_trip_page> {
+  // controller does validation and saving
   final Trip_controller _Controller = Trip_controller();
   final TextEditingController _Title_ctrl = TextEditingController();
   final TextEditingController _Budget_ctrl = TextEditingController(text: '35000');
   final TextEditingController _Notes_ctrl = TextEditingController();
 
+  // current form values
   String Selected_place = 'Ella';
   late DateTime Start_date;
   late DateTime End_date;
   String? Date_error;
   bool Saving = false;
 
+  // default dates, start in 2 days and end in 5
   @override
   void initState() {
     super.initState();
@@ -43,6 +48,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     End_date = Today.add(const Duration(days: 5));
   }
 
+  // free the controllers
   @override
   void dispose() {
     _Title_ctrl.dispose();
@@ -51,7 +57,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     super.dispose();
   }
 
-  // open calendar for start date
+  // start date picker
   Future<void> _Pick_start_date() async {
     final Today = _Controller.Today_date();
     final Picked = await showDatePicker(
@@ -70,7 +76,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     });
   }
 
-  // open calendar for end date
+  // end date picker, must be after start
   Future<void> _Pick_end_date() async {
     final Min_end = Start_date.add(const Duration(days: 1));
     final Picked = await showDatePicker(
@@ -89,7 +95,15 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     });
   }
 
-  // validate and save to firestore
+  // snackbar helper
+  void _Show_message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // check the inputs then save the trip
   Future<void> _Save_trip() async {
     if (Saving) return;
 
@@ -102,9 +116,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
 
     if (Error_msg != null) {
       setState(() => Date_error = Error_msg);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(Error_msg)));
+      _Show_message(Error_msg);
       return;
     }
 
@@ -114,6 +126,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     });
 
     try {
+      // the controller saves it
       await _Controller.Save_trip(
         Title: _Title_ctrl.text,
         Destination_name: Selected_place,
@@ -123,15 +136,23 @@ class _Add_trip_pageState extends State<Add_trip_page> {
         Notes: _Notes_ctrl.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Trip saved.')));
+      _Show_message('Trip saved.');
+      // back to the trips page
       Navigator.pop(context, true);
+    // slow connection
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() => Date_error = 'Saving timed out. Check connection or rules.');
+      _Show_message('Saving timed out. Please try again.');
+    // usually means nobody is logged in
+    } on StateError catch (err) {
+      if (!mounted) return;
+      setState(() => Date_error = err.message);
+      _Show_message(err.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Could not save trip.')));
+      setState(() => Date_error = 'Could not save trip.');
+      _Show_message('Could not save trip.');
     } finally {
       if (mounted) setState(() => Saving = false);
     }
@@ -141,8 +162,6 @@ class _Add_trip_pageState extends State<Add_trip_page> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Page_color,
-
-      // top bar
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -150,7 +169,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
         centerTitle: true,
         shape: const Border(bottom: BorderSide(color: Border_color)),
         leading: IconButton(
-          onPressed: () => Navigator.maybePop(context),
+          onPressed: Saving ? null : () => Navigator.maybePop(context),
           icon: const Icon(Icons.arrow_back, color: Dark_text),
         ),
         title: const Text(
@@ -162,7 +181,6 @@ class _Add_trip_pageState extends State<Add_trip_page> {
           ),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
         child: Column(
@@ -174,10 +192,9 @@ class _Add_trip_pageState extends State<Add_trip_page> {
               decoration: Box_style('Trip Title', Hint: 'e.g., Ella Holiday'),
             ),
             const SizedBox(height: 16),
-
             // destination list
             DropdownButtonFormField<String>(
-              value: Selected_place,
+              initialValue: Selected_place,
               isExpanded: true,
               icon: const Icon(Icons.arrow_drop_down, color: Grey_text),
               decoration: Box_style('Destination'),
@@ -190,8 +207,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
               },
             ),
             const SizedBox(height: 16),
-
-            // two date boxes
+            // start and end date side by side
             Row(
               children: [
                 Expanded(
@@ -211,6 +227,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
                 ),
               ],
             ),
+            // shows date or save errors
             if (Date_error != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -223,8 +240,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
               ),
             ],
             const SizedBox(height: 16),
-
-            // budget
+            // budget, digits only
             TextFormField(
               controller: _Budget_ctrl,
               keyboardType: TextInputType.number,
@@ -238,7 +254,6 @@ class _Add_trip_pageState extends State<Add_trip_page> {
               ),
             ),
             const SizedBox(height: 16),
-
             // notes
             TextFormField(
               controller: _Notes_ctrl,
@@ -252,8 +267,6 @@ class _Add_trip_pageState extends State<Add_trip_page> {
           ],
         ),
       ),
-
-      // save button
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -262,6 +275,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
+            // save button
             child: FilledButton(
               onPressed: Saving ? null : _Save_trip,
               style: FilledButton.styleFrom(
@@ -283,7 +297,7 @@ class _Add_trip_pageState extends State<Add_trip_page> {
     );
   }
 
-  // date field
+  // read only box, tap opens the picker
   Widget Date_box(String Label, String Value, VoidCallback On_tap) {
     return TextFormField(
       key: ValueKey('$Label-$Value'),
