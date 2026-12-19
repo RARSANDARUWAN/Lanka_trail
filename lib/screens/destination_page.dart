@@ -36,20 +36,26 @@ class Destination_page extends StatefulWidget {
   State<Destination_page> createState() => _Destination_pageState();
 }
 
+// state for the heart and its animation
 class _Destination_pageState extends State<Destination_page>
     with SingleTickerProviderStateMixin {
+  // handles save and unsave
   final Destination_controller _Controller = Destination_controller();
+  // little bounce for the heart
   late final AnimationController _Jump_ctrl;
   late final Animation<double> _Jump_anim;
 
+  // saved flag, busy flag stops double taps
   bool Is_saved = false;
   bool Busy = false;
 
+  // make an id like galle_fort from the name
   String get _Id {
     final Raw = (widget.Place_id ?? widget.Name).trim().toLowerCase();
     return Raw.replaceAll(' ', '_');
   }
 
+  // model object that gets saved
   Destination get _Place => Destination(
     id: _Id,
     name: widget.Name,
@@ -60,6 +66,7 @@ class _Destination_pageState extends State<Destination_page>
     imageAsset: widget.Photo,
   );
 
+  // set up the animation and check if already saved
   @override
   void initState() {
     super.initState();
@@ -75,20 +82,24 @@ class _Destination_pageState extends State<Destination_page>
     _Load_saved_state();
   }
 
+  // ask firestore if this place is saved
   Future<void> _Load_saved_state() async {
     final Saved = await _Controller.Is_saved(_Id);
     if (mounted) setState(() => Is_saved = Saved);
   }
 
+  // save or unsave, heart changes first
   Future<void> _Handle_toggle_save() async {
     if (Busy) return;
     setState(() => Busy = true);
 
+    // update the heart straight away
     final Next_saved = !Is_saved;
     setState(() => Is_saved = Next_saved);
     _Jump_ctrl.forward(from: 0);
 
     try {
+      // then update the database
       final Saved_now = await _Controller.Toggle_saved(_Place, !Next_saved);
       if (!mounted) return;
       setState(() => Is_saved = Saved_now);
@@ -100,7 +111,7 @@ class _Destination_pageState extends State<Destination_page>
         ..showSnackBar(SnackBar(content: Text(Msg)));
     } catch (_) {
       if (!mounted) return;
-      // keep local feedback offline
+      // offline, so it is kept on the phone
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -111,6 +122,7 @@ class _Destination_pageState extends State<Destination_page>
     }
   }
 
+  // open the create trip page
   void _Open_plan_trip() {
     Navigator.push(
       context,
@@ -118,6 +130,7 @@ class _Destination_pageState extends State<Destination_page>
     );
   }
 
+  // stop the animation
   @override
   void dispose() {
     _Jump_ctrl.dispose();
@@ -126,7 +139,9 @@ class _Destination_pageState extends State<Destination_page>
 
   @override
   Widget build(BuildContext context) {
+    // photo takes 44% of the screen
     final Photo_height = MediaQuery.sizeOf(context).height * 0.44;
+    // red when saved, gold when not
     final Heart_tint = Is_saved ? Save_red : Gold_color;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -135,6 +150,7 @@ class _Destination_pageState extends State<Destination_page>
         backgroundColor: Colors.white,
         body: Stack(
           children: [
+            // scroll area with photo and details
             SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 24),
               child: Column(
@@ -151,6 +167,7 @@ class _Destination_pageState extends State<Destination_page>
                       ),
                     ),
                   ),
+                  // pull the white sheet up over the photo
                   Transform.translate(
                     offset: const Offset(0, -20),
                     child: Container(
@@ -230,7 +247,7 @@ class _Destination_pageState extends State<Destination_page>
               ),
             ),
 
-            // top bar buttons
+            // back, title and heart on top of the photo
             Positioned(
               top: 0,
               left: 0,
@@ -256,6 +273,7 @@ class _Destination_pageState extends State<Destination_page>
                           ),
                         ),
                       ),
+                      // heart bounces when tapped
                       ScaleTransition(
                         scale: _Jump_anim,
                         child: Round_button(
@@ -271,6 +289,7 @@ class _Destination_pageState extends State<Destination_page>
             ),
           ],
         ),
+        // save and plan trip buttons
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -325,6 +344,7 @@ class _Destination_pageState extends State<Destination_page>
     );
   }
 
+  // rounded label
   Widget Info_pill(Color Fill, Widget Content) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -336,6 +356,7 @@ class _Destination_pageState extends State<Destination_page>
     );
   }
 
+  // white round button
   Widget Round_button(IconData Symbol, Color Tint, VoidCallback On_tap) {
     return IconButton(
       onPressed: On_tap,

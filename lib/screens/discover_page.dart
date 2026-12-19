@@ -18,7 +18,9 @@ class Discover_page extends StatefulWidget {
   State<Discover_page> createState() => _Discover_pageState();
 }
 
+// state for the explore page
 class _Discover_pageState extends State<Discover_page> {
+  // load places after the first frame
   @override
   void initState() {
     super.initState();
@@ -27,12 +29,14 @@ class _Discover_pageState extends State<Discover_page> {
     });
   }
 
+  // ask before closing the app
   Future<void> Confirm_exit() async {
     final Exit = await showDialog<bool>(
       context: context,
       builder: (Ctx) => AlertDialog(
         title: const Text('Exit app?'),
         content: const Text('Do you want to close LankaTrail?'),
+        // profile icon logs out
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(Ctx, false),
@@ -50,6 +54,7 @@ class _Discover_pageState extends State<Discover_page> {
     }
   }
 
+  // ask first, then sign out and go to login
   Future<void> Confirm_logout() async {
     final Provider_ref = context.read<App_provider>();
     final Leave = await showDialog<bool>(
@@ -79,6 +84,7 @@ class _Discover_pageState extends State<Discover_page> {
     }
   }
 
+  // switch bottom tabs with a slide
   void Open_tab(int Index) {
     if (Index == 0) return;
     final Target = Index == 1 ? const My_trips_page() : const Saved_page();
@@ -99,6 +105,7 @@ class _Discover_pageState extends State<Discover_page> {
     );
   }
 
+  // open details of the tapped place
   void Open_destination(Destination Place) {
     Navigator.push(
       context,
@@ -117,9 +124,12 @@ class _Discover_pageState extends State<Discover_page> {
 
   @override
   Widget build(BuildContext context) {
+    // rebuilds when places or search change
     final State_data = context.watch<App_provider>();
+    // places left after the search filter
     final List_places = State_data.Filtered_destinations;
 
+    // back button asks to exit
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (Did_pop, _) {
@@ -180,6 +190,7 @@ class _Discover_pageState extends State<Discover_page> {
               style: TextStyle(color: Grey_text, fontSize: 14.5),
             ),
             const SizedBox(height: 18),
+            // search box
             TextField(
               onChanged: State_data.Set_query,
               decoration: InputDecoration(
@@ -209,6 +220,7 @@ class _Discover_pageState extends State<Discover_page> {
               ),
             ),
             const SizedBox(height: 12),
+            // 2 column place grid
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -224,6 +236,7 @@ class _Discover_pageState extends State<Discover_page> {
             ),
           ],
         ),
+        // bottom menu
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: 0,
           onTap: Open_tab,
@@ -248,6 +261,7 @@ class _Discover_pageState extends State<Discover_page> {
     );
   }
 
+  // one place card
   Widget Place_card(Destination Place) {
     return InkWell(
       onTap: () => Open_destination(Place),

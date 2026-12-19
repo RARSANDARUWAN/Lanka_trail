@@ -9,11 +9,14 @@ import 'controllers/app_provider.dart';
 import 'screens/discover_page.dart';
 import 'screens/login_page.dart';
 
+// start firebase before the app
 Future<void> main() async {
+  // needed before any async setup
   WidgetsFlutterBinding.ensureInitialized();
+  // connect to the firebase project
   await Firebase.initializeApp();
 
-  // keep data offline
+  // keep a copy of the data on the phone
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
   );
@@ -21,16 +24,19 @@ Future<void> main() async {
   runApp(const Lanka_trail_app());
 }
 
+// root of the app
 class Lanka_trail_app extends StatelessWidget {
   const Lanka_trail_app({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // shares app state with every page
     return ChangeNotifierProvider(
       create: (_) => App_provider(),
       child: MaterialApp(
         title: 'LankaTrail',
         debugShowCheckedModeBanner: false,
+        // green theme
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
@@ -38,6 +44,7 @@ class Lanka_trail_app extends StatelessWidget {
             surface: const Color(0xFFE9F2EC),
           ),
         ),
+        // first page
         home: const Discover_page(),
       ),
     );

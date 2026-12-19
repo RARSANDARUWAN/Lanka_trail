@@ -30,11 +30,25 @@ class _Register_pageState extends State<Register_page> {
   final _Confirm_ctrl = TextEditingController();
   final _Service = FirebaseService();
 
-  // eye toggles and loading flag
+  // eye toggles, loading flag, and offline banner state
   bool _Obscure_password = true;
   bool _Obscure_confirm = true;
   bool _Submitting = false;
+  bool _Is_offline = false;
   String? _Error_text;
+
+  @override
+  void initState() {
+    super.initState();
+    _Check_connection();
+  }
+
+  // refresh top offline banner
+  Future<void> _Check_connection() async {
+    final online = await _Service.hasInternet();
+    if (!mounted) return;
+    setState(() => _Is_offline = !online);
+  }
 
   // free the controllers
   @override
@@ -82,13 +96,11 @@ class _Register_pageState extends State<Register_page> {
     });
 
     try {
-      // sign up needs internet
       final online = await _Service.hasInternet();
       if (!online) {
         throw const SocketException('Offline');
       }
 
-      // create the user through the provider
       await context.read<App_provider>().Register(
         Full_name: _Name_ctrl.text.trim(),
         Email: _Email_ctrl.text.trim(),
@@ -96,7 +108,6 @@ class _Register_pageState extends State<Register_page> {
       );
 
       if (!mounted) return;
-      // open home and clear old pages
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const Discover_page()),
@@ -105,6 +116,7 @@ class _Register_pageState extends State<Register_page> {
     } catch (err) {
       if (!mounted) return;
       setState(() => _Error_text = _Map_register_error(err));
+      _Check_connection();
     } finally {
       if (mounted) setState(() => _Submitting = false);
     }
@@ -140,6 +152,53 @@ class _Register_pageState extends State<Register_page> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // offline warning banner
+                if (_Is_offline)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFBEAEA),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFE5B8B8)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.wifi_off,
+                          color: Color(0xFFB84747),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Please be online, you are offline.',
+                            style: TextStyle(
+                              color: Color(0xFFB84747),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _Submitting ? null : _Check_connection,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Retry',
+                            style: TextStyle(
+                              color: Color(0xFFB84747),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
                 const Text(
                   'Join LankaTrail to save places and plan trips',
                   textAlign: TextAlign.center,
@@ -148,7 +207,7 @@ class _Register_pageState extends State<Register_page> {
                 const SizedBox(height: 22),
 
                 // red box for error messages
-                if (_Error_text != null) ...[
+                if (_Error_text != null)
                   Container(
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
@@ -160,7 +219,7 @@ class _Register_pageState extends State<Register_page> {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.wifi_off,
+                          Icons.error_outline,
                           color: Color(0xFFB84747),
                           size: 18,
                         ),
@@ -178,7 +237,6 @@ class _Register_pageState extends State<Register_page> {
                       ],
                     ),
                   ),
-                ],
 
                 // full name
                 TextFormField(

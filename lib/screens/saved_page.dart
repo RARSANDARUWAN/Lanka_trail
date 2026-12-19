@@ -1,5 +1,7 @@
 // ignore_for_file: non_constant_identifier_names, camel_case_types, constant_identifier_names, unnecessary_underscores, avoid_types_as_parameter_names
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,36 +19,48 @@ class Saved_page extends StatefulWidget {
   State<Saved_page> createState() => _Saved_pageState();
 }
 
+// state for the saved places list
 class _Saved_pageState extends State<Saved_page> {
+  // give up after 8 seconds
+  static const Duration _loadTimeout = Duration(seconds: 8);
+
   final FirebaseService _Service = FirebaseService();
+  // saved list and loading flag
   List<dynamic> Saved_places = [];
   bool Is_loading = true;
 
+  // load the list when the page opens
   @override
   void initState() {
     super.initState();
     _Load_places();
   }
 
-  // load saved places from db
+  // get saved places from firestore
   Future<void> _Load_places() async {
+    setState(() => Is_loading = true);
     try {
-      final Items = await _Service.loadSavedPlaces();
+      final Items = await _Service.loadSavedPlaces().timeout(_loadTimeout);
       if (!mounted) return;
       setState(() {
         Saved_places = Items is List ? List<dynamic>.from(Items) : [];
         Is_loading = false;
       });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() => Is_loading = false);
+      _Show_message('Connection timed out while loading saved places.');
     } catch (_) {
       if (!mounted) return;
       setState(() => Is_loading = false);
+      _Show_message('Could not load saved places.');
     }
   }
 
-  // delete saved place from db
+  // un-save a place
   Future<void> _Delete_place(String Place_id, String Name) async {
     try {
-      await _Service.removeSavedPlace(Place_id);
+      await _Service.removeSavedPlace(Place_id).timeout(_loadTimeout);
       if (!mounted) return;
       setState(() {
         Saved_places.removeWhere((Item) {
@@ -55,18 +69,23 @@ class _Saved_pageState extends State<Saved_page> {
           return Id == Place_id;
         });
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('$Name removed from saved')));
+      _Show_message('$Name removed from saved');
+    } on TimeoutException {
+      _Show_message('Connection timed out while removing place.');
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not remove place')),
-      );
+      _Show_message('Could not remove place');
     }
   }
 
-  // slide to another tab
+  // snackbar helper
+  void _Show_message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // bottom tabs
   void _Open_tab(int Index) {
     if (Index == 2) return;
     final Target = Index == 0 ? const Discover_page() : const My_trips_page();
@@ -120,6 +139,7 @@ class _Saved_pageState extends State<Saved_page> {
           ],
         ),
       ),
+      // spinner, empty text or the list
       body: Is_loading
           ? const Center(child: CircularProgressIndicator(color: Main_green))
           : Saved_places.isEmpty
@@ -130,6 +150,7 @@ class _Saved_pageState extends State<Saved_page> {
         ),
       )
           : RefreshIndicator(
+        // pull down to reload
         onRefresh: _Load_places,
         color: Main_green,
         child: ListView.builder(
@@ -161,8 +182,9 @@ class _Saved_pageState extends State<Saved_page> {
     );
   }
 
-  // saved place card
+  // one saved place row
   Widget _Saved_card(dynamic Raw_place) {
+    // data can be empty so use defaults
     final Place = Raw_place is Map ? Raw_place : <dynamic, dynamic>{};
     final Id = (Place['id'] ?? Place['destinationId'] ?? '').toString();
     final Name = (Place['name'] ?? '').toString();
@@ -226,6 +248,7 @@ class _Saved_pageState extends State<Saved_page> {
                 ],
               ),
             ),
+            // heart removes it from saved
             IconButton(
               onPressed: () => _Delete_place(Id, Name),
               icon: const Icon(Icons.favorite, color: Heart_color, size: 28),

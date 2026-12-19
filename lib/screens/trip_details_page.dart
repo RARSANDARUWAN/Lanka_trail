@@ -8,6 +8,7 @@ import 'login_page.dart';
 
 const Delete_red = Color(0xFFC11F1F);
 
+// still a static page, real trip data comes later
 class Trip_details_page extends StatelessWidget {
   const Trip_details_page({super.key});
 
@@ -35,6 +36,7 @@ class Trip_details_page extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        // 3 dots menu
         actions: [
           IconButton(
             onPressed: () {},
@@ -82,6 +84,7 @@ class Trip_details_page extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
+                // place and dates
                 Info_row(Icons.location_on_outlined, Link_green, 'Ella'),
                 const SizedBox(height: 8),
                 Info_row(

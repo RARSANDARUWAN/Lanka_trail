@@ -1,3 +1,4 @@
+// a place people can visit
 class Destination {
   final String id;
   final String name;
@@ -18,6 +19,7 @@ class Destination {
   });
 }
 
+// a trip the user plans
 class Trip {
   final String id;
   final String title;
@@ -37,6 +39,7 @@ class Trip {
     required this.notes,
   });
 
+  // trip as a map for firestore
   Map<String, dynamic> toMap() {
     return {
       'title': title,
@@ -48,16 +51,23 @@ class Trip {
     };
   }
 
+  // build a trip from firestore data
   factory Trip.fromMap(String id, Map<String, dynamic> data) {
+    // budget can come back as int, number or text
+    final rawBudget = data['budget'];
+    final parsedBudget = rawBudget is int
+        ? rawBudget
+        : rawBudget is num
+        ? rawBudget.toInt()
+        : int.tryParse((rawBudget ?? '0').toString()) ?? 0;
+
     return Trip(
       id: id,
       title: (data['title'] ?? '').toString(),
       destination: (data['destination'] ?? '').toString(),
       startDate: (data['startDate'] ?? '').toString(),
       endDate: (data['endDate'] ?? '').toString(),
-      budget: (data['budget'] is int)
-          ? data['budget'] as int
-          : int.tryParse((data['budget'] ?? '0').toString()) ?? 0,
+      budget: parsedBudget,
       notes: (data['notes'] ?? '').toString(),
     );
   }
